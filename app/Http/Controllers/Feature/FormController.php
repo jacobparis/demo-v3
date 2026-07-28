@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Feature;
 
+use App\Jobs\ProcessUploadedFile;
 use App\Http\Requests\Feature\DottedKeysRequest;
 use App\Http\Requests\Feature\FileUploadRequest;
 use App\Http\Requests\Feature\PrecognitionRequest;
@@ -11,6 +12,7 @@ use App\Http\Requests\Feature\ValidationRequest;
 use App\Http\Resources\ContactResource;
 use App\Models\Contact;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -46,11 +48,25 @@ class FormController
 
     public function submitFileUploads(FileUploadRequest $request): RedirectResponse
     {
-        $fileCount = count($request->file('files', []));
-        $photoCount = $request->hasFile('photo') ? 1 : 0;
-        $count = $fileCount + $photoCount;
+        $uploads = collect([
+            ...($request->hasFile('photo') ? [$request->file('photo')] : []),
+            ...$request->file('files', []),
+        ])->map(function ($file) use ($request): array {
+            $path = $file->store('kitchen-sink');
 
-        return Inertia::flash('message', "Uploaded {$count} file(s) successfully!")->back();
+            ProcessUploadedFile::dispatch($path, $request->user()->getKey());
+
+            return [
+                'name' => $file->getClientOriginalName(),
+                'path' => $path,
+                'contentType' => $file->getMimeType(),
+                'url' => Storage::temporaryUrl($path, now()->addMinutes(15)),
+            ];
+        });
+
+        return Inertia::flash('message', "Stored and queued {$uploads->count()} file(s) successfully!")
+            ->flash('uploadedFile', $uploads->first())
+            ->back();
     }
 
     public function validation(): Response
