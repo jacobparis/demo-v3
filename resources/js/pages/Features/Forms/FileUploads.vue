@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { Upload, X } from 'lucide-vue-next';
+import { computed } from 'vue';
 import FeatureCard from '@/components/FeatureCard.vue';
 import FeatureHeader from '@/components/FeatureHeader.vue';
 import InputError from '@/components/InputError.vue';
@@ -15,6 +16,18 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Forms' },
     { title: 'File Uploads' },
 ];
+
+interface UploadedFile {
+    name: string;
+    path: string;
+    contentType: string;
+    url: string;
+}
+
+const page = usePage();
+const uploadedFile = computed(
+    () => page.flash.uploadedFile as UploadedFile | undefined,
+);
 
 const form = useForm({
     photo: null as File | null,
@@ -290,6 +303,42 @@ function formatFileSize(bytes: number): string {
                         <p v-else class="text-sm text-muted-foreground">
                             No files selected.
                         </p>
+                    </FeatureCard>
+
+                    <FeatureCard
+                        v-if="uploadedFile"
+                        info-card
+                        title="Persisted File"
+                    >
+                        <div class="space-y-3 text-sm">
+                            <img
+                                v-if="uploadedFile.contentType.startsWith('image/')"
+                                :src="uploadedFile.url"
+                                :alt="uploadedFile.name"
+                                class="max-h-48 rounded-md object-contain"
+                            />
+                            <div>
+                                <span class="font-medium">Name: </span>
+                                {{ uploadedFile.name }}
+                            </div>
+                            <div class="break-all">
+                                <span class="font-medium">Storage path: </span>
+                                {{ uploadedFile.path }}
+                            </div>
+                            <a
+                                :href="uploadedFile.url"
+                                target="_blank"
+                                rel="noreferrer"
+                                class="inline-flex text-primary underline underline-offset-4"
+                            >
+                                Open temporary URL
+                            </a>
+                            <p class="text-muted-foreground">
+                                A normal Laravel queued job is reading this
+                                stored file and recording the result in CRM
+                                activity.
+                            </p>
+                        </div>
                     </FeatureCard>
                 </div>
             </div>
